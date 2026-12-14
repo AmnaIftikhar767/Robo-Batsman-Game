@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Train the Robo Batsman · Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Sora:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: teacher dashboard. Summary numbers on top, players per class, then a table of every player. */
+:root{ --bg:#060b16; --panel:#0e1628; --line:rgba(148,163,209,.15); --fg:#f1f5ff; --muted:#93a0c4; --green:#4ade80; --gold:#fbbf24; --red:#f43f5e; --sky:#38bdf8;
+  --head:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Inter","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",Consolas,monospace; color-scheme:dark; }
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:radial-gradient(900px 400px at 50% -10%,rgba(74,222,128,.12),transparent 70%),var(--bg);color:var(--fg);font:15px/1.5 var(--body);min-height:100vh;padding:20px max(20px,env(safe-area-inset-left,0px)) 30px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2{margin:0;font-family:"Sora",var(--body);letter-spacing:-.02em;line-height:1.1;font-weight:700}
+button,input,select{font:600 14px var(--body);border-radius:10px}
+button{border:0;padding:10px 16px;cursor:pointer;background:var(--green);color:#04210f}
+button.ghost{background:rgba(255,255,255,.05);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+button.danger{background:rgba(244,63,94,.08);color:#fb7185;box-shadow:inset 0 0 0 1px rgba(244,63,94,.5)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+input,select{padding:10px 12px;border:1px solid var(--line);background:#0a1224;color:var(--fg)}
+.panel{background:linear-gradient(180deg,rgba(18,29,53,.92),rgba(14,22,40,.92));border:1px solid var(--line);border-radius:16px;padding:18px}
+.label{font:700 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px} .brand h1{font-size:24px} .brand b{color:var(--green)}
+.live{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:13px;color:var(--green);padding:6px 12px;border-radius:999px;border:1px solid rgba(74,222,128,.35);background:rgba(74,222,128,.08)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--green);animation:p 1.6s infinite} @keyframes p{50%{opacity:.3}}
+.live.off{color:#fb7185;border-color:rgba(244,63,94,.4);background:rgba(244,63,94,.08)} .live.off i{background:var(--red);animation:none}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat b{display:block;font:700 40px var(--mono);margin-top:4px;line-height:1.1}
+.classes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.finalbox{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-color:rgba(251,191,36,.35);background:linear-gradient(120deg,rgba(251,191,36,.10),rgba(14,22,40,.92) 45%)}
+.finalbox h2{font-size:28px}
+.pod{display:flex;gap:10px;flex-wrap:wrap}.pod span{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-weight:600;font-size:13.5px}
+a.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font:700 16px var(--body);padding:13px 22px;border-radius:12px;background:var(--gold);color:#3a2600}
+.cls{display:flex;flex-direction:column;gap:8px}
+.cls b{font:700 20px "Sora",var(--body)}
+.cls .n{font:700 34px var(--mono);color:var(--sky)}
+.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden} .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--sky))}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:820px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font:700 11px var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+td.r,th.r{text-align:right}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+.lv{display:flex;gap:4px}
+.lv i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font:700 11px var(--mono);font-style:normal;background:rgba(255,255,255,.05);color:var(--muted);border:1px solid var(--line)}
+.lv i.won{background:rgba(74,222,128,.18);color:var(--green);border-color:rgba(74,222,128,.5)}
+.lv i.tried{background:rgba(251,191,36,.12);color:var(--gold);border-color:rgba(251,191,36,.4)}
+.pill{font:600 12px var(--body);padding:3px 10px;border-radius:999px;border:1px solid}
+.pill.done{color:var(--green);border-color:rgba(74,222,128,.45);background:rgba(74,222,128,.08)}
+.pill.play{color:#93c5fd;border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.08)}
+.pill.idle{color:var(--muted);border-color:var(--line)}
+.gate{max-width:380px;margin:16vh auto 0;display:flex;flex-direction:column;gap:12px;text-align:center}
+.notice{border-color:rgba(244,63,94,.5)} .notice h2{color:#fb7185;font-size:22px;margin-bottom:6px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.big-board .row{display:grid;grid-template-columns:60px 1fr auto auto;gap:16px;align-items:center;padding:14px 20px;border-radius:14px;background:#0e1628;border:1px solid var(--line);font:700 24px "Sora",var(--body);margin-bottom:8px}
+.big-board .row:first-child{border-color:var(--gold);background:rgba(251,191,36,.08)}
+.big-board .row b{color:var(--gold);font-family:var(--mono);font-weight:700}
+body.proj .admin{display:none!important} body:not(.proj) .proj{display:none!important}
+@media (max-width:900px){ .stats,.classes{grid-template-columns:repeat(2,1fr)} }
+</style>
+</head>
+<body>
+<div class="panel gate" id="gate" hidden>
+  <h1 style="font-size:28px">Train the <span style="color:var(--green)">Robo Batsman</span></h1>
+  <p style="color:var(--muted);margin:0">Teacher dashboard · enter the PIN</p>
+  <form id="pinForm" style="display:flex;gap:8px"><input id="pinIn" type="password" inputmode="numeric" placeholder="PIN" style="flex:1" aria-label="PIN"><button type="submit">Open</button></form>
+  <p id="pinErr" style="color:var(--red);margin:0;font-weight:600"></p>
+</div>
+
+<div class="wrap" id="main">
+  <div class="top">
+    <div class="brand"><svg width="34" height="34" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#e11d48"/><path d="M9 8c6 6 6 18 0 24M31 8c-6 6-6 18 0 24" stroke="#fde68a" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/></svg><div><span class="label">Teacher dashboard</span><h1>Train the <b>Robo Batsman</b></h1></div></div>
+    <div class="tools"><span class="live" id="live"><i></i><span id="liveTxt">Connecting…</span></span><button class="ghost" id="projBtn" type="button">📽️ Leaderboard view</button><button class="ghost admin" id="csvBtn" type="button">⬇ Download CSV</button></div>
+  </div>
+  <div class="panel notice" id="notice" hidden></div>
+
+  <div class="stats admin">
+    <div class="panel stat"><span class="label">Total players</span><b id="sTotal">0</b></div>
+    <div class="panel stat"><span class="label">Playing now</span><b id="sNow" style="color:var(--sky)">0</b></div>
+    <div class="panel stat"><span class="label">Finished all 5 levels</span><b id="sDone" style="color:var(--green)">0</b></div>
+    <div class="panel stat"><span class="label">Top score</span><b id="sTop" style="color:var(--gold)">0</b></div>
+  </div>
+
+  <div class="panel finalbox admin">
+    <div><span class="label">Grand Final</span><h2 style="margin-top:6px">Robo XI vs Champions XI</h2>
+      <p style="color:var(--muted);margin:6px 0 0" id="finalTxt">Every trained robot bats in one big match on the projector. The top 3 robots win.</p>
+      <div class="pod" id="finalPod" style="margin-top:10px"></div></div>
+    <a class="btn" href="final.html" id="finalLink">Open Grand Final</a>
+  </div>
+
+  <div class="classes admin" id="classes"></div>
+
+  <div class="panel admin">
+    <div class="top" style="margin-bottom:10px">
+      <h2 style="font-size:22px">All players</h2>
+      <div class="tools"><select id="fCls" aria-label="Filter by class"><option value="">All classes</option></select><input id="fName" placeholder="Search name or school" aria-label="Search name or school"></div>
+    </div>
+    <div class="legend" style="margin-bottom:8px"><span><i style="width:12px;height:12px;border-radius:3px;background:rgba(74,222,128,.4)"></i>Level won</span><span><i style="width:12px;height:12px;border-radius:3px;background:rgba(251,191,36,.35)"></i>Played, not won</span><span><i style="width:12px;height:12px;border-radius:3px;background:rgba(255,255,255,.1)"></i>Not played</span></div>
+    <div class="tablewrap"><table><thead><tr><th>#</th><th>Name</th><th>School</th><th>Class</th><th>Status</th><th>Levels</th><th class="r">Stars</th><th class="r">Points</th><th>Started</th><th>Last active</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+
+  <div class="proj panel big-board"><h2 style="font-size:34px;margin-bottom:14px">Leaderboard</h2><div id="board"></div></div>
+
+  <div class="tools admin" style="justify-content:space-between"><p id="msg" style="margin:0;font-weight:600"></p><button class="danger" id="resetBtn" type="button">Reset everything</button></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let pin = ""; try{ pin = sessionStorage.getItem("ck-pin") || ""; }catch(e){}
+let D = null, sig = "";
+let CLASSES = [];
+const clsNum = c => { const m = String(c).match(/\d+/); return m ? +m[0] : 99; };
+async function call(a, body){
+  const r = await fetch(`api/ck?a=${a}${pin?`&pin=${encodeURIComponent(pin)}`:""}`, body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {cache:"no-store"});
+  return { status:r.status, data: await r.json().catch(()=>({})) };
+}
+async function load(){
+  try{
+    const {status, data} = await call("admin");
+    if (status === 401){ $("main").hidden = true; $("gate").hidden = false; $("pinErr").textContent = pin ? "Wrong PIN" : ""; return; }
+    if (status === 503 || status === 404){ $("notice").hidden = false; $("notice").innerHTML = status===404 ? `<h2>Open this page from the live website</h2><p>Use your Vercel link, for example your-site.vercel.app/dashboard.html</p>` : `<h2>Database is not connected</h2><p>Vercel → Storage → connect Upstash for Redis to this project, then Redeploy.</p>`; setLive(false, "Not connected"); return; }
+    if (status !== 200) throw 0;
+    $("gate").hidden = true; $("main").hidden = false; $("notice").hidden = true; setLive(true);
+    D = data; const s = JSON.stringify(data.players); if (s !== sig){ sig = s; render(); } else renderTimes();
+  }catch(e){ setLive(false, "Connection lost, retrying…"); }
+}
+function setLive(on, t){ $("live").classList.toggle("off", !on); $("liveTxt").textContent = on ? "Live" : t; }
+$("pinForm").onsubmit = e => { e.preventDefault(); pin = $("pinIn").value.trim(); try{ sessionStorage.setItem("ck-pin", pin); }catch(e){} load(); };
+
+const ago = t => { if (!t) return "–"; const s = Math.round((Date.now() - t)/1000); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s/60)} min ago` : s < 86400 ? `${Math.floor(s/3600)} h ago` : new Date(t).toLocaleDateString(); };
+const time = t => t ? new Date(t).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "–";
+const isNow = p => Date.now() - (p.seen||0) < 5*60*1000 && !p.finished;
+function status(p){ if (p.finished) return `<span class="pill done">Finished ✓</span>`; if (isNow(p)) return `<span class="pill play">Playing · Level ${p.unlocked}</span>`; return `<span class="pill idle">${p.done ? `Stopped at level ${p.unlocked}` : "Joined, not played"}</span>`; }
+
+function render(){
+  const ps = D.players;
+  $("sTotal").textContent = ps.length; $("sNow").textContent = ps.filter(isNow).length;
+  $("sDone").textContent = ps.filter(p=>p.finished).length; $("sTop").textContent = ps.length ? ps[0].total : 0;
+  CLASSES = [...new Set(ps.map(p => p.cls || "No class"))].sort((a,b) => clsNum(a)-clsNum(b) || a.localeCompare(b));
+  const cur = $("fCls").value;
+  $("fCls").innerHTML = `<option value="">All classes</option>` + CLASSES.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
+  const lf = D.lastFinal;
+  $("finalTxt").textContent = lf ? `Last Grand Final: ${new Date(lf.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}, ${lf.squad} robots, ${lf.won ? "Robo XI won" : "Champions XI won"}.` : `${ps.filter(p=>p.done>0).length} trained robots are ready for the Grand Final.`;
+  $("finalPod").innerHTML = lf ? lf.podium.map(x=>`<span>${["1st","2nd","3rd"][x.place-1]} · ${esc(x.name)} (${x.runs} runs)</span>`).join("") : "";
+  $("classes").innerHTML = (CLASSES.length ? "" : `<div class="panel" style="color:var(--muted)">No players yet.</div>`) + CLASSES.map(c => { const list = ps.filter(p=>(p.cls||"No class")===c), fin = list.filter(p=>p.finished).length, best = list[0];
+    return `<div class="panel cls"><span class="label">Players</span><b>${c}</b><span class="n">${list.length}</span><div class="bar"><i style="width:${ps.length?100*list.length/ps.length:0}%"></i></div>
+      <span style="font-size:13px;color:var(--muted)">${fin} finished${best?` · best: ${esc(best.name)} (${best.total})`:""}</span></div>`; }).join("");
+  renderTable();
+  $("board").innerHTML = ps.slice(0,10).map((p,i)=>`<div class="row"><span>${["🥇","🥈","🥉"][i]||i+1}</span><span>${esc(p.name)} <small style="color:var(--muted);font-size:17px">${esc(p.cls)} · ${esc(p.school||"")}</small></span><span style="color:var(--gold);font-size:22px">${"★".repeat(Math.min(p.stars,15))}</span><b>${p.total}</b></div>`).join("") || `<p style="color:var(--muted)">No players yet.</p>`;
+}
+function renderTable(){
+  const f = $("fCls").value, q = $("fName").value.trim().toLowerCase();
+  const rows = D.players.map((p,i)=>({p,i})).filter(({p}) => (!f || (p.cls||"No class")===f) && (!q || p.name.toLowerCase().includes(q) || (p.school||"").toLowerCase().includes(q)));
+  $("rows").innerHTML = rows.length ? rows.map(({p,i}) => `<tr><td>${["🥇","🥈","🥉"][i]||i+1}</td><td><b>${esc(p.name)}</b></td><td style="color:#cfd7ef">${esc(p.school||"–")}</td><td>${esc(p.cls)}</td><td>${status(p)}</td>
+      <td><div class="lv">${p.levels.map(l=>`<i class="${l.won?'won':l.tries?'tried':''}" title="Level ${l.n}: ${l.tries} tries, best ${l.best}">${l.n}</i>`).join("")}</div></td>
+      <td class="r" style="color:var(--gold)">${p.stars} ★</td><td class="r" style="font:700 17px var(--mono)">${p.total}</td><td>${time(p.joined)}</td><td class="ago" data-t="${p.seen||0}">${ago(p.seen)}</td></tr>`).join("")
+    : `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:26px">No players yet. They appear here as soon as they register on the game page.</td></tr>`;
+}
+function renderTimes(){ document.querySelectorAll("td.ago").forEach(td => td.textContent = ago(+td.dataset.t)); if (D) $("sNow").textContent = D.players.filter(isNow).length; }
+$("fCls").onchange = () => D && renderTable(); $("fName").oninput = () => D && renderTable();
+$("projBtn").onclick = () => { document.body.classList.toggle("proj"); $("projBtn").textContent = document.body.classList.contains("proj") ? "🧑‍🏫 Teacher view" : "📽️ Leaderboard view"; };
+$("csvBtn").onclick = () => { if (!D) return;
+  const head = ["Rank","Name","School","Class","Points","Stars",...D.levels.map(l=>`Level ${l.n} best`),"Finished","Started","Last active"];
+  const lines = D.players.map((p,i)=>[i+1,p.name,p.school,p.cls,p.total,p.stars,...p.levels.map(l=>l.best),p.finished?"Yes":"No",p.joined?new Date(p.joined).toLocaleString():"",p.seen?new Date(p.seen).toLocaleString():""].map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(","));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿"+[head.join(","),...lines].join("\n")],{type:"text/csv"})); a.download = "train-the-robo-batsman-players.csv"; a.click(); };
+$("resetBtn").onclick = async e => { const b = e.target; if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Press again to delete ALL players"; setTimeout(()=>{ b.dataset.sure=""; b.textContent="Reset everything"; }, 5000); return; }
+  await call("reset", {}); b.dataset.sure = ""; b.textContent = "Reset everything"; $("msg").textContent = "All players deleted."; sig = ""; load(); };
+load(); setInterval(load, 4000);
+</script>
+</body>
+</html>

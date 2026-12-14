@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Train the Robo Batsman</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Sora:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: night-stadium look. Home = robot batsman | title + sign-up. Career = 5 level cards.
+   Nets = ball cards on the left, coach panel on the right. Match = TV scoreboard on top,
+   Hawk-Eye ball view on the left, robot batsman + AI decision on the right, over timeline below. */
+:root{
+  --bg:#060b16; --panel:#0e1628; --panel2:#121d35; --line:rgba(148,163,209,.14); --line2:rgba(148,163,209,.26);
+  --fg:#f1f5ff; --muted:#93a0c4; --dim:#64708f;
+  --green:#4ade80; --green2:#22c55e; --gold:#fbbf24; --red:#f43f5e; --sky:#38bdf8; --violet:#a78bfa;
+  --head:"Barlow Condensed","Arial Narrow",sans-serif; --display:"Sora","Segoe UI",system-ui,sans-serif; --body:"Inter","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",Consolas,monospace;
+  --r:16px; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15.5px/1.5 var(--body);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+#sky{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(500px 300px at 8% -4%,rgba(255,255,230,.16),transparent 70%),
+    radial-gradient(500px 300px at 92% -4%,rgba(255,255,230,.16),transparent 70%),
+    radial-gradient(1200px 500px at 50% 120%,rgba(34,197,94,.22),transparent 65%),
+    linear-gradient(180deg,#071022,#060b16 60%)}
+#lights{position:fixed;inset:0;z-index:0;pointer-events:none}
+#root{position:relative;z-index:1;min-height:100%;display:flex;flex-direction:column}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:9}
+h1,h2,h3{margin:0;font-family:var(--display);letter-spacing:-.02em;line-height:1.08;font-weight:700}
+p{margin:0}
+button{font:700 15px var(--body);border:0;border-radius:12px;padding:12px 18px;cursor:pointer;color:#04210f;background:var(--green);display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 10px 24px -10px rgba(74,222,128,.8);transition:transform .12s,filter .15s}
+button:hover{filter:brightness(1.08)} button:active{transform:translateY(1px)}
+button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+button.ghost{background:rgba(255,255,255,.05);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line2)}
+button.gold{background:var(--gold);color:#3a2600;box-shadow:0 10px 24px -10px rgba(251,191,36,.8)}
+button.big{font-size:17px;padding:15px 26px;border-radius:14px}
+button.sm{font-size:13px;padding:8px 12px;border-radius:10px}
+.label{font:700 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.panel{background:linear-gradient(180deg,rgba(18,29,53,.92),rgba(14,22,40,.92));border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:0 24px 60px -30px rgba(0,0,0,.8);backdrop-filter:blur(8px)}
+.screen{flex:1;display:flex;flex-direction:column;gap:16px;min-height:100vh;padding:16px max(22px,env(safe-area-inset-left,0px)) 22px;animation:in .35s ease both}
+.screen.fit{height:100vh;min-height:0;overflow:hidden}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.topbar .sp{flex:1}
+.brand{display:flex;align-items:center;gap:10px;font:700 19px var(--display);letter-spacing:-.01em}
+.brand .ball{width:34px;height:34px}
+.brand b{color:var(--green)}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);font-weight:600;font-size:13.5px}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.2)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+svg.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- robot batsman ---------- */
+.bot svg{width:100%;height:auto;display:block;overflow:visible}
+.bot .whole{animation:breathe 3s ease-in-out infinite;transform-box:view-box;transform-origin:150px 300px}
+@keyframes breathe{50%{transform:translateY(-3px)}}
+.bot .bat{transform-box:view-box;transform-origin:118px 168px;transition:transform .25s cubic-bezier(.3,1.5,.5,1);transform:rotate(18deg)}
+.bot.swing .bat{transform:rotate(-120deg);transition-duration:.18s}
+.bot.block .bat{transform:rotate(-4deg)}
+.bot.lift .bat{transform:rotate(-70deg) translateY(-10px)}
+.bot .eyes{transform-box:view-box;transform-origin:150px 74px;animation:blink 4.5s infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.bot.happy .eyes{display:none} .bot .happyeyes{display:none} .bot.happy .happyeyes{display:inline}
+.bot.sad .eyes{transform:translateY(3px)}
+.bubble{background:#fff;color:#0b1220;font:500 15px/1.4 var(--body);padding:10px 14px;border-radius:14px;box-shadow:0 14px 30px -12px rgba(0,0,0,.7);position:relative;max-width:300px}
+.bubble::after{content:"";position:absolute;left:28px;top:100%;border:8px solid transparent;border-top-color:#fff}
+
+/* ---------- HOME ---------- */
+.home{flex:1;display:grid;grid-template-columns:minmax(280px,1fr) minmax(380px,1.05fr);gap:clamp(20px,4vw,60px);align-items:center;max-width:1400px;width:100%;margin:0 auto}
+.stage{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+.stage .bot{width:min(100%,380px)}
+.stage::after{content:"";position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:min(90%,420px);aspect-ratio:4;border-radius:50%;background:radial-gradient(ellipse,rgba(74,222,128,.35),transparent 70%);z-index:-1}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--gold);font:600 13px var(--body);padding:6px 12px;border-radius:999px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3)}
+.title{font:700 clamp(40px,4.6vw,68px)/1.04 var(--display);margin-top:12px;letter-spacing:-.035em}
+.title span{background:linear-gradient(90deg,#86efac,#4ade80 50%,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:clamp(15.5px,1.2vw,18px);max-width:46ch;margin-top:14px}
+.signup{margin-top:26px;display:grid;grid-template-columns:1fr 150px;gap:10px;max-width:540px}
+.signup #pName{grid-column:1/-1}
+.signup .label{grid-column:1/-1}
+.signup input,.signup select{font:600 16px var(--body);padding:14px;border-radius:12px;border:1px solid var(--line2);background:rgba(6,11,22,.75);color:var(--fg);min-width:0}
+.signup button{grid-column:1/-1}
+.pills{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.pills span{display:inline-flex;gap:8px;align-items:center;font-size:13.5px;color:var(--muted);padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.err{color:var(--red);font-weight:600;margin-top:10px}
+
+/* ---------- CAREER ---------- */
+.career-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.career-head h1{font-size:clamp(30px,3.4vw,44px)}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{padding:12px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);min-width:120px}
+.stat b{display:block;font:700 26px var(--mono)}
+.road{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;position:relative}
+.lvl{position:relative;border-radius:18px;padding:18px 16px 16px;background:linear-gradient(180deg,#13203d,#0d1629);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;min-height:250px;overflow:hidden}
+.lvl > *{position:relative}
+.lvl .no{position:absolute}
+.lvl::before{pointer-events:none;content:"";position:absolute;inset:auto -30% -40% -30%;height:70%;background:radial-gradient(ellipse at top,rgba(74,222,128,.14),transparent 60%)}
+.lvl .no{font:800 58px/1 var(--head);color:rgba(255,255,255,.06);position:absolute;right:14px;top:8px}
+.lvl h3{font-size:19px}
+.lvl .place{color:var(--muted);font-size:13px}
+.lvl .meta{display:flex;flex-direction:column;gap:3px;font-size:13px;color:#c9d2ea;margin-top:auto}
+.lvl .stars{font-size:20px;letter-spacing:2px;color:#2a3654}
+.lvl .stars i{font-style:normal}
+.lvl .stars i.on{color:var(--gold);text-shadow:0 0 12px rgba(251,191,36,.6)}
+.lvl.current{border-color:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.15),0 20px 40px -20px rgba(74,222,128,.5)}
+.lvl.locked{opacity:.45}
+.lvl .lock{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font:600 13px var(--body);color:var(--muted);padding:9px 12px;border-radius:10px;border:1px dashed var(--line2);justify-content:center}
+.lvl button{margin-top:8px;width:100%}
+
+/* ---------- NETS ---------- */
+.hud{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:10px 14px;border-radius:14px;background:rgba(14,22,40,.9);border:1px solid var(--line)}
+.hud .l{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hud .c{text-align:center}
+.hud .c b{display:block;font:700 18px var(--display)}
+.hud .r{display:flex;justify-content:flex-end;gap:8px;align-items:center}
+.tag{font:700 12.5px var(--body);padding:5px 10px;border-radius:8px;background:rgba(74,222,128,.12);color:var(--green);border:1px solid rgba(74,222,128,.35);letter-spacing:.04em;text-transform:uppercase}
+.nets{flex:1;display:grid;grid-template-columns:1fr minmax(300px,360px);grid-template-rows:minmax(0,1fr);gap:16px;min-height:0}
+.ballgrid-wrap{overflow:auto;min-height:0;padding-right:4px}
+.ballgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.bcard{border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:12px;display:grid;grid-template-columns:70px 1fr;gap:12px;transition:border-color .15s,box-shadow .15s}
+.bcard.set{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.bcard .pm{width:70px;height:118px}
+.bcard .info{display:flex;flex-direction:column;gap:5px;min-width:0}
+.bcard .speed{font:700 22px var(--mono);line-height:1}
+.bcard .speed small{font:600 11px var(--body);color:var(--muted);margin-left:4px}
+.bcard .kind{font:700 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.bcard .kind.spin{color:var(--violet)}
+.bcard .t{font-size:13px;color:#d6ddf2;line-height:1.3}
+.shotbtns{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.shotbtns button{padding:7px 4px;font-size:12.5px;border-radius:8px;background:rgba(255,255,255,.04);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line);font-weight:600}
+.shotbtns button.on{background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:inset 0 0 0 1.5px var(--c);color:#fff}
+.coach{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.coachrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(6,11,22,.45);border:1px solid var(--line)}
+.coachrow .sw{width:10px;height:28px;border-radius:4px;background:var(--c)}
+.coachrow b{display:block;font-size:14px} .coachrow small{color:var(--muted);font-size:12px;line-height:1.3;display:block}
+.coachrow .n{font:700 15px var(--mono);color:var(--c)}
+.mini-bot{display:flex;gap:10px;align-items:center}
+.mini-bot .bot{width:80px;flex:none}
+.mini-bot .bubble{font-size:13.5px}
+.mini-bot .bubble::after{left:-14px;top:50%;transform:translateY(-50%);border-top-color:transparent;border-right-color:#fff}
+
+/* ---------- LEARNING OVERLAY ---------- */
+.overlay{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:rgba(3,6,14,.78);backdrop-filter:blur(8px);padding:16px}
+.overlay .box{width:min(600px,100%);text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+#net{width:100%;height:200px}
+.bar{height:10px;width:100%;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--sky));transition:width .35s}
+
+/* ---------- MATCH ---------- */
+.board{display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:stretch;border-radius:14px;overflow:hidden;border:1px solid var(--line2);background:#0a1224;box-shadow:0 20px 40px -24px rgba(0,0,0,.9)}
+.board > div{padding:10px 18px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid var(--line)}
+.board > div:last-child{border-right:0}
+.board .lvlname{background:var(--green);color:#04210f}
+.board .lvlname b{font:800 22px/1 var(--head);text-transform:uppercase}
+.board .lvlname small{color:#065f2c;font-weight:700;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase}
+.board .team b{font:800 30px/1 var(--head);text-transform:uppercase} .board .team .num{font-size:30px;font-weight:700}
+.board small{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.board .big{font:700 24px var(--mono)}
+.board .need{background:rgba(251,191,36,.1)} .board .need .big{color:var(--gold)}
+.pitchrow{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.9fr);gap:16px;min-height:0}
+.hawk{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#07101f;min-height:0}
+.hawk canvas{width:100%;height:100%;display:block}
+.hawk .lbl{position:absolute;left:14px;top:12px}
+.flash{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.flash b{font:800 clamp(64px,9vw,130px)/1 var(--head);text-transform:uppercase;letter-spacing:.03em;animation:pop .9s cubic-bezier(.2,1.6,.4,1) both;text-shadow:0 10px 40px rgba(0,0,0,.6)}
+.flash b.six{color:var(--gold)} .flash b.four{color:var(--green)} .flash b.out{color:var(--red)} .flash b.dot{color:#cbd5f5;font-size:clamp(40px,5vw,70px)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}60%{opacity:1}100%{transform:scale(1)}}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.botbox{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center}
+.botbox .bot{width:150px}
+.decision{display:flex;flex-direction:column;gap:8px}
+.decision .shotname{font:800 46px/1 var(--head);text-transform:uppercase;letter-spacing:.02em;color:var(--c,var(--fg))}
+.decision .why{font-size:13.5px;color:var(--muted)}
+.ballinfo{display:flex;gap:8px;flex-wrap:wrap}
+.ballinfo span{font-size:13px;font-weight:600;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.wagon{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center}
+.wagon canvas{width:150px;height:150px}
+.commentary{font-size:14.5px;color:#dbe3f7;min-height:3em}
+.over{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.over i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 14px var(--mono);background:rgba(255,255,255,.06);border:1px solid var(--line2)}
+.over i.r4{background:var(--green);color:#04210f;border:0} .over i.r6{background:var(--gold);color:#3a2600;border:0} .over i.w{background:var(--red);color:#fff;border:0}
+.over .sep{width:1px;height:26px;background:var(--line2);margin:0 4px}
+.ctrls{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+
+/* ---------- RESULT / FINAL ---------- */
+.result{flex:1;display:grid;grid-template-columns:minmax(260px,.8fr) minmax(360px,1.2fr);gap:28px;align-items:center;max-width:1300px;width:100%;margin:0 auto}
+.result .bot{width:min(100%,320px);margin:0 auto}
+.verdict{font:700 clamp(38px,4.2vw,60px)/1.05 var(--display);letter-spacing:-.03em}
+.verdict.win{color:var(--green)} .verdict.lose{color:var(--red)}
+.bigstars{font-size:44px;letter-spacing:6px;color:#25304d;margin-top:8px}
+.bigstars i{font-style:normal} .bigstars i.on{color:var(--gold);text-shadow:0 0 18px rgba(251,191,36,.7)}
+.scorelist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:14px;max-height:34vh;overflow:auto;padding-right:4px}
+.sl{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(6,11,22,.5);border:1px solid var(--line);font-size:13px}
+.sl .res{font:700 14px var(--mono)}
+.sl.ok{border-color:rgba(74,222,128,.4)} .sl.bad{border-color:rgba(244,63,94,.45)}
+.sl small{color:var(--muted)}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.top5{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.top5 div{display:flex;justify-content:space-between;padding:9px 12px;border-radius:10px;background:rgba(6,11,22,.5);border:1px solid var(--line)}
+.trophy{width:130px;margin:0 auto 6px;filter:drop-shadow(0 10px 40px rgba(251,191,36,.45))}
+
+@media (max-width:1100px){ .road{grid-template-columns:repeat(3,1fr)} }
+@media (max-width:960px){
+  .home,.nets,.pitchrow,.result{grid-template-columns:1fr}
+  .screen.fit{height:auto;overflow:visible}
+  .board{grid-template-columns:1fr 1fr}
+  .hawk{height:380px}
+  .road{grid-template-columns:repeat(2,1fr)}
+  .hud{grid-template-columns:1fr}.hud .c{text-align:left}.hud .r{justify-content:flex-start}
+}
+@media (max-width:560px){ .signup{grid-template-columns:1fr} .road{grid-template-columns:1fr} }
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="lights" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="root"></div>
+
+<!-- ================= HOME ================= -->
+<template id="tHome">
+  <section class="screen">
+    <div class="topbar"><div class="brand"><svg class="ball" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#e11d48"/><path d="M9 8c6 6 6 18 0 24M31 8c-6 6-6 18 0 24" stroke="#fde68a" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/></svg>Train the <b>Robo Batsman</b></div><span class="sp"></span><span class="chip"><span class="dot"></span>Stadium open</span><button class="ghost sm soundBtn" type="button" aria-label="Sound on or off">🔊</button></div>
+    <div class="home">
+      <div class="stage"><div class="bubble" id="hSay">Assalam o Alaikum! I'm Robo, your AI batsman.</div><div class="bot" id="hBot"></div></div>
+      <div>
+        <span class="eyebrow">AI Competition · Classes 5 to 8</span>
+        <h1 class="title">Train an <span>AI batsman</span> that plays on its own.</h1>
+        <p class="lead">Teach your robot which shot to play for every ball. Then it walks out to bat by itself. Five levels, from street cricket to the National Trials. The best robots play the Grand Final.</p>
+        <form class="signup panel" id="joinForm">
+          <span class="label">Player registration</span>
+          <input id="pName" maxlength="28" placeholder="Your full name" autocomplete="off" required aria-label="Your full name">
+          <input id="pSchool" maxlength="60" placeholder="School name" autocomplete="off" required aria-label="School name">
+          <input id="pCls" maxlength="12" placeholder="Class (e.g. 6)" autocomplete="off" required aria-label="Class">
+          <button class="big" type="submit">Start my career</button>
+        </form>
+        <p class="err" id="joinErr" hidden></p>
+        <div class="pills"><span><svg class="ic" viewBox="0 0 24 24"><path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-2zM15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Real machine learning</span><span><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Hawk-Eye ball tracking</span><span><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.4 3.6 5.2"/></svg>Grand Final with every robot</span></div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<!-- ================= CAREER ================= -->
+<template id="tCareer">
+  <section class="screen">
+    <div class="topbar"><div class="brand"><svg class="ball" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#e11d48"/><path d="M9 8c6 6 6 18 0 24M31 8c-6 6-6 18 0 24" stroke="#fde68a" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/></svg>Train the <b>Robo Batsman</b></div><span class="sp"></span><span class="chip" id="cWho"></span><button class="ghost sm" id="switchBtn" type="button">Not you? Switch player</button><button class="ghost sm soundBtn" type="button" aria-label="Sound on or off">🔊</button></div>
+    <div class="career-head">
+      <div><span class="label">Your career</span><h1 style="margin-top:6px">Road to the Grand Final</h1></div>
+      <div class="stats"><div class="stat"><span class="label">Points</span><b id="cPts">0</b></div><div class="stat"><span class="label">Stars</span><b id="cStars" style="color:var(--gold)">0</b></div><div class="stat"><span class="label">Robot memory</span><b id="cMem" style="color:var(--sky)">0</b></div></div>
+    </div>
+    <div class="road" id="road"></div>
+    <div class="panel" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="bot" id="cBot" style="width:70px"></div><p style="flex:1;color:#cfd7ef" id="cTip"></p></div>
+  </section>
+</template>
+
+<!-- ================= NETS ================= -->
+<template id="tNets">
+  <section class="screen fit">
+    <div class="hud">
+      <div class="l"><span class="tag">Nets practice</span><b id="nLevel" style="font-weight:700"></b></div>
+      <div class="c"><span class="label" id="nCls"></span><b id="nName"></b></div>
+      <div class="r"><span class="chip">Taught <b class="num" id="nCount">0</b></span><button class="ghost sm" id="nBack" type="button">← Career</button></div>
+    </div>
+    <div class="nets">
+      <div class="ballgrid-wrap"><div class="ballgrid" id="ballgrid"></div></div>
+      <aside class="panel coach">
+        <div class="mini-bot"><div class="bot" id="nBot"></div><div class="bubble" id="nSay">Tell me which shot to play for each ball!</div></div>
+        <span class="label">Coach's shot guide</span>
+        <div id="coachList" style="display:flex;flex-direction:column;gap:6px"></div>
+        <p style="font-size:12.5px;color:var(--muted)" id="nMem"></p>
+        <button class="big" id="playBtn" type="button" disabled>Train robot &amp; play match</button>
+      </aside>
+    </div>
+  </section>
+</template>
+
+<!-- ================= MATCH ================= -->
+<template id="tMatch">
+  <section class="screen fit">
+    <div class="board">
+      <div class="lvlname"><small id="mPlace"></small><b id="mLevel"></b></div>
+      <div class="team"><small id="mTeam"></small><div><b>Robo XI</b> <span class="num" id="mScore">0/0</span></div></div>
+      <div><small>Overs</small><span class="big" id="mOvers">0.0</span></div>
+      <div><small>Target</small><span class="big" id="mTarget">0</span></div>
+      <div class="need"><small>Need</small><span class="big" id="mNeed"></span></div>
+    </div>
+    <div class="pitchrow">
+      <div class="hawk"><canvas id="hawk"></canvas><span class="tag lbl">AI Hawk-Eye</span><div class="flash" id="flash"></div></div>
+      <div class="side">
+        <div class="panel botbox">
+          <div class="bot" id="mBot"></div>
+          <div class="decision">
+            <span class="label">Robot's decision</span>
+            <div class="shotname" id="mShot">Ready…</div>
+            <div class="bar" style="height:8px"><i id="mConf"></i></div>
+            <div class="why" id="mWhy">Watching the bowler run in.</div>
+          </div>
+        </div>
+        <div class="panel"><span class="label">This ball</span><div class="ballinfo" id="mBall" style="margin-top:8px"></div><p class="commentary" id="mComm" style="margin-top:10px"></p></div>
+        <div class="panel wagon"><canvas id="wagon" width="300" height="300"></canvas><div><span class="label">Wagon wheel</span><p style="color:var(--muted);font-size:13px;margin-top:6px">Every line is a scoring shot. Gold = six, green = four.</p></div></div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
+      <div class="over" id="mOver"></div>
+      <div class="ctrls"><button class="ghost sm" id="fastBtn" type="button">Speed ×1</button><button class="ghost sm" id="skipBtn" type="button">Skip to result ▸</button></div>
+    </div>
+  </section>
+</template>
+
+<!-- ================= RESULT ================= -->
+<template id="tResult">
+  <section class="screen">
+    <div class="topbar"><div class="brand"><svg class="ball" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#e11d48"/><path d="M9 8c6 6 6 18 0 24M31 8c-6 6-6 18 0 24" stroke="#fde68a" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/></svg>Train the <b>Robo Batsman</b></div><span class="sp"></span><span class="chip" id="rWho"></span></div>
+    <div class="result">
+      <div class="stage"><div class="bubble" id="rSay"></div><div class="bot" id="rBot"></div></div>
+      <div class="panel">
+        <span class="label" id="rLevel"></span>
+        <div class="verdict" id="rVerdict" style="margin-top:8px"></div>
+        <div class="bigstars" id="rStars"></div>
+        <p style="font-size:17px;margin-top:6px" id="rLine"></p>
+        <p style="color:var(--green);font-weight:600;margin-top:4px;min-height:1.4em" id="rRank"></p>
+        <span class="label" style="display:block;margin-top:14px">Ball by ball · robot's shot vs the right shot</span>
+        <div class="scorelist" id="rList"></div>
+        <div class="btnrow" id="rBtns"></div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<!-- ================= FINAL ================= -->
+<template id="tFinal">
+  <section class="screen">
+    <div class="topbar"><div class="brand"><svg class="ball" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#e11d48"/><path d="M9 8c6 6 6 18 0 24M31 8c-6 6-6 18 0 24" stroke="#fde68a" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/></svg>Train the <b>Robo Batsman</b></div><span class="sp"></span><span class="chip" id="fWho"></span></div>
+    <div class="result">
+      <div><svg class="trophy" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v14a14 14 0 0 1-28 0z" fill="#fbbf24"/><path d="M18 12H9a9 9 0 0 0 10 11M46 12h9a9 9 0 0 1-10 11" stroke="#fbbf24" stroke-width="3.5" fill="none"/><rect x="29" y="35" width="6" height="10" fill="#f59e0b"/><rect x="20" y="45" width="24" height="7" rx="2" fill="#b45309"/><rect x="16" y="52" width="32" height="5" rx="2" fill="#78350f"/><path d="M26 14l2 6M32 13v8" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/></svg><div class="bot" id="fBot" style="width:200px;margin:0 auto"></div></div>
+      <div class="panel">
+        <span class="label">Career complete</span>
+        <div class="verdict win" style="margin-top:8px">Selected for the Grand Final</div>
+        <p style="color:#cfd7ef;margin-top:8px">Your trained robot is now part of the Robo XI squad. Your teacher will play the Grand Final on the big screen, where every robot bats.</p>
+        <p style="font-size:18px;margin-top:10px">Total points <b class="num" id="fPts" style="font-size:28px;color:var(--gold)">0</b> · Stars <b class="num" id="fStars" style="color:var(--gold)">0</b></p>
+        <p style="color:var(--green);font-weight:600;margin-top:6px" id="fRank"></p>
+        <span class="label" style="display:block;margin-top:16px">Top players</span>
+        <div class="top5" id="fTop"></div>
+        <div class="btnrow"><button class="ghost" id="fCareer" type="button">See my career</button><button class="big" id="fNext" type="button">Next player</button></div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script>
+/* ======================= HELPERS ======================= */
+const $ = id => document.getElementById(id);
+const root = $("root");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const LS = { get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+let view = "";
+function mount(id){ root.innerHTML = ""; root.appendChild($(id).content.cloneNode(true)); view = id; scrollTo(0,0); wireSound(); }
+async function api(a, body, q=""){
+  const r = await fetch(`api/ck?a=${a}${q}`, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {cache:"no-store"});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || ("Error " + r.status)), {status:r.status});
+  return j;
+}
+
+/* ======================= SOUND ======================= */
+let soundOn = LS.get("ck-sound", true), AC = null;
+function ac(){ if (!AC) try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} return AC; }
+function tone(f, d, type="sine", v=.15){ if(!soundOn) return; const c=ac(); if(!c) return; const o=c.createOscillator(), g=c.createGain(); o.type=type; o.frequency.value=f; g.gain.setValueAtTime(v,c.currentTime); g.gain.exponentialRampToValueAtTime(.001,c.currentTime+d); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime+d); }
+function noise(d, v=.25, freq=900){ if(!soundOn) return; const c=ac(); if(!c) return; const b=c.createBuffer(1,c.sampleRate*d,c.sampleRate), x=b.getChannelData(0); for(let i=0;i<x.length;i++) x[i]=(Math.random()*2-1)*(1-i/x.length);
+  const s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain(); f.type="bandpass"; f.frequency.value=freq; g.gain.value=v; s.buffer=b; s.connect(f).connect(g).connect(c.destination); s.start(); }
+const SFX = { click:()=>tone(660,.08,"triangle",.1), pop:()=>tone(880,.06,"sine",.08), bat:()=>{ tone(220,.08,"square",.12); noise(.08,.3,2500); }, crowd:()=>noise(1.6,.22,700), wicket:()=>{ noise(.25,.4,3000); tone(140,.3,"sawtooth",.1); }, good:()=>{ tone(660,.1); setTimeout(()=>tone(990,.15),90); } };
+function wireSound(){ document.querySelectorAll(".soundBtn").forEach(b=>{ b.textContent = soundOn?"🔊":"🔇"; b.onclick=()=>{ soundOn=!soundOn; LS.set("ck-sound",soundOn); wireSound(); }; }); }
+
+/* ======================= ROBOT BATSMAN ======================= */
+function botSVG(){
+  return `<svg viewBox="0 0 300 330" role="img" aria-label="Robo, the AI batsman">
+  <ellipse cx="150" cy="318" rx="86" ry="10" fill="rgba(0,0,0,.45)"/>
+  <g class="whole">
+    <rect x="112" y="230" width="30" height="78" rx="12" fill="#eef2fb"/><rect x="158" y="230" width="30" height="78" rx="12" fill="#eef2fb"/>
+    <g fill="#c8d2e8"><rect x="115" y="244" width="24" height="5" rx="2"/><rect x="115" y="262" width="24" height="5" rx="2"/><rect x="115" y="280" width="24" height="5" rx="2"/><rect x="161" y="244" width="24" height="5" rx="2"/><rect x="161" y="262" width="24" height="5" rx="2"/><rect x="161" y="280" width="24" height="5" rx="2"/></g>
+    <rect x="104" y="300" width="44" height="16" rx="8" fill="#1e293b"/><rect x="152" y="300" width="44" height="16" rx="8" fill="#1e293b"/>
+    <rect x="96" y="132" width="108" height="108" rx="30" fill="#16a34a"/>
+    <rect x="96" y="132" width="108" height="108" rx="30" fill="url(#jg)"/>
+    <text x="150" y="196" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="40" fill="#fff">AI</text>
+    <rect x="96" y="214" width="108" height="10" fill="#fbbf24" opacity=".9"/>
+    <rect x="70" y="146" width="28" height="64" rx="14" fill="#15803d"/>
+    <rect x="202" y="146" width="28" height="64" rx="14" fill="#15803d"/>
+    <rect x="132" y="116" width="36" height="20" rx="6" fill="#334155"/>
+    <path d="M86 72a64 58 0 0 1 128 0v14H86z" fill="#0f5132"/>
+    <rect x="80" y="82" width="140" height="10" rx="5" fill="#0b3d26"/>
+    <rect x="94" y="40" width="112" height="78" rx="26" fill="#e9eef9"/>
+    <rect x="104" y="54" width="92" height="48" rx="16" fill="#0b1220"/>
+    <g class="eyes"><rect x="118" y="66" width="18" height="18" rx="5" fill="#4ade80"/><rect x="164" y="66" width="18" height="18" rx="5" fill="#4ade80"/></g>
+    <g class="happyeyes" fill="none" stroke="#4ade80" stroke-width="5" stroke-linecap="round"><path d="M118 80q9-12 18 0"/><path d="M164 80q9-12 18 0"/></g>
+    <g stroke="#94a3b8" stroke-width="3"><line x1="100" y1="96" x2="200" y2="96"/><line x1="112" y1="104" x2="188" y2="104"/><line x1="130" y1="94" x2="130" y2="112"/><line x1="150" y1="94" x2="150" y2="114"/><line x1="170" y1="94" x2="170" y2="112"/></g>
+    <circle cx="214" cy="50" r="7" fill="#fbbf24"/>
+    <g class="bat">
+      <rect x="112" y="160" width="12" height="34" rx="5" fill="#334155"/>
+      <path d="M108 192h20l4 110q0 10-14 10t-14-10z" fill="#f5deb3" stroke="#c9a46b" stroke-width="2"/>
+      <rect x="108" y="200" width="20" height="5" fill="#ef4444"/>
+      <circle cx="118" cy="168" r="14" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+    </g>
+  </g>
+  <defs><linearGradient id="jg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22c55e" stop-opacity=".0"/><stop offset="1" stop-color="#052e16" stop-opacity=".55"/></linearGradient></defs>
+  </svg>`;
+}
+function putBot(id){ const el=$(id); if(!el) return null; el.innerHTML = botSVG(); el.onclick=()=>{ el.classList.add("swing","happy"); SFX.bat(); setTimeout(()=>el.classList.remove("swing","happy"),500); }; return el; }
+function pose(el, cls, ms=700){ if(!el) return; el.classList.remove("swing","block","lift"); if(cls) el.classList.add(cls); if(ms) setTimeout(()=>el.classList.remove(cls),ms); }
+
+/* ======================= DATA ======================= */
+const P = LS.get("ck-player", null) || {};
+P.labels = P.labels || {};
+function saveP(){ LS.set("ck-player", P); }
+const newId = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10);
+let META = null, PROG = null;
+const netsCache = {};
+async function meta(){ if (!META) META = await api("levels"); return META; }
+async function nets(n){ if (!netsCache[n]) netsCache[n] = (await api("nets", null, `&l=${n}`)).balls; return netsCache[n]; }
+const shotOf = id => META.shots.find(s => s.id === id);
+const memoryUpTo = n => Object.keys(P.labels).filter(id => parseInt(id.slice(1),10) <= n).length;
+
+/* ======================= HOME ======================= */
+function showHome(){
+  mount("tHome"); putBot("hBot");
+  const lines = ["Assalam o Alaikum! I'm Robo, your AI batsman.","My brain is empty. Teach me cricket!","Train me well and I'll play the Grand Final."];
+  let i = 0; const t = setInterval(()=>{ if (view!=="tHome") return clearInterval(t); $("hSay").textContent = lines[++i % lines.length]; }, 3500);
+  if (P.name){ $("pName").value = P.name; $("pCls").value = P.cls || ""; $("pSchool").value = P.school || ""; }
+  $("joinForm").onsubmit = async e => {
+    e.preventDefault(); SFX.click();
+    const name = $("pName").value.trim(), cls = $("pCls").value.trim(), school = $("pSchool").value.trim(); if (!name || !cls || !school) return;
+    if (P.name && P.name !== name){ for (const k of Object.keys(P)) delete P[k]; P.labels = {}; }
+    const n = cls.match(/\d{1,2}/); const clsNice = n ? "Class " + parseInt(n[0],10) : cls;
+    Object.assign(P, { id: P.id || newId(), name, cls: clsNice, school }); saveP();
+    try{ const j = await api("join", { id:P.id, name:P.name, cls:P.cls, school:P.school }); Object.assign(P.labels, j.labels||{}); saveP(); PROG = j.progress; showCareer(); }
+    catch(err){ $("joinErr").hidden = false; $("joinErr").textContent = err.status===503 ? "The game server is not set up yet. Ask your teacher." : "Could not connect. Check the internet and try again."; }
+  };
+}
+
+/* ======================= CAREER ======================= */
+async function showCareer(){
+  await meta();
+  try{ const j = await api("progress", null, `&id=${encodeURIComponent(P.id)}`); PROG = j.progress; Object.assign(P.labels, j.labels||{}); saveP(); }
+  catch(e){ if (e.status===404){ try{ const j = await api("join",{id:P.id,name:P.name,cls:P.cls,school:P.school}); PROG=j.progress; }catch(_){} } }
+  if (!PROG) PROG = { unlocked:1, levels: META.levels.map(L=>({n:L.n,tries:0,stars:0,best:0,open:L.n===1})), total:0, stars:0 };
+  if (PROG.finished && view !== "tCareer" && !showCareer.force) return showFinal();
+  showCareer.force = false;
+  mount("tCareer"); putBot("cBot");
+  $("cWho").innerHTML = `<span class="dot"></span>${esc(P.name)} · ${esc(P.cls)}${P.school?" · "+esc(P.school):""}`;
+  $("cPts").textContent = PROG.total; $("cStars").textContent = PROG.stars; $("cMem").textContent = Object.keys(P.labels).length;
+  $("switchBtn").onclick = e => { const b=e.target; if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="Press again to switch"; return; } newPlayer(); };
+  const cur = Math.min(PROG.unlocked, META.levels.length);
+  $("road").innerHTML = META.levels.map(L => {
+    const s = PROG.levels.find(x=>x.n===L.n) || {}, open = L.n <= PROG.unlocked, isCur = L.n === cur && !PROG.finished;
+    const stars = [1,2,3].map(k=>`<i class="${s.stars>=k?'on':''}">★</i>`).join("");
+    return `<div class="lvl ${open?'':'locked'} ${isCur?'current':''}"><span class="no">${L.n}</span>
+      <span class="label">Level ${L.n}</span><h3>${esc(L.name)}</h3><span class="place">${esc(L.place)}</span>
+      <div class="stars">${stars}</div>
+      <div class="meta"><span>Bowler: ${esc(L.bowler)}</span><span>Chase ${L.target} in ${L.balls} balls · ${L.wickets} wickets</span>${s.tries?`<span>Best: <b class="num">${s.best}</b> pts · ${s.tries} ${s.tries>1?'tries':'try'}</span>`:''}</div>
+      ${open?`<button class="${isCur?'':'ghost'}" data-l="${L.n}" type="button">${s.tries?(s.won?'Play again':'Try again'):'Play'}</button>`:`<span class="lock"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Win level ${L.n-1} to unlock</span>`}</div>`;
+  }).join("");
+  document.querySelectorAll("#road button[data-l]").forEach(b => b.onclick = () => { SFX.click(); showNets(+b.dataset.l); });
+  $("cTip").textContent = PROG.finished ? "Career complete. Your robot is in the Grand Final squad. You can replay any level to teach it more." :
+    cur===1 && !PROG.levels[0].tries ? "Each level has two parts: first you teach me in the nets, then I bat on my own. Win the match to open the next level!" :
+    `Next stop: ${META.levels[cur-1].name}. New bowlers, new balls. Teach me well.`;
+}
+
+/* ======================= NETS ======================= */
+let curLevel = 1;
+async function showNets(n){
+  curLevel = n; await meta();
+  const balls = await nets(n), L = META.levels[n-1];
+  mount("tNets"); putBot("nBot");
+  $("nLevel").textContent = `Level ${n} · ${L.name}`; $("nName").textContent = P.name; $("nCls").textContent = P.cls;
+  $("nBack").onclick = () => showCareer();
+  const pitchMap = b => {
+    const yy = 104 - b.f[1] * 84;                      // full balls land near the batsman (bottom)
+    const xx = 35 - (b.f[2] - 0.5) * 44;               // off side on the left
+    const col = b.kind === "Spin" ? "#a78bfa" : "#fbbf24";
+    return `<svg class="pm" viewBox="0 0 70 118" aria-hidden="true">
+      <rect x="15" y="4" width="40" height="110" rx="3" fill="#c8a96b"/><rect x="15" y="4" width="40" height="110" rx="3" fill="url(#pg)"/>
+      <line x1="15" y1="100" x2="55" y2="100" stroke="#fff" stroke-width="1"/><line x1="15" y1="18" x2="55" y2="18" stroke="#fff" stroke-width="1"/>
+      <g fill="#fff"><rect x="31" y="102" width="2" height="9"/><rect x="34" y="102" width="2" height="9"/><rect x="37" y="102" width="2" height="9"/></g>
+      <line x1="35" y1="10" x2="${xx}" y2="${yy}" stroke="${col}" stroke-width="1.2" stroke-dasharray="2 2"/>
+      <circle cx="${xx}" cy="${yy}" r="5.5" fill="${col}" stroke="#0b1220" stroke-width="1.5"/>
+      <text x="7" y="62" font-size="6.5" fill="#93a0c4" font-family="Inter" font-weight="700" text-anchor="middle" transform="rotate(-90 7 62)">OFF</text><text x="63" y="62" font-size="6.5" fill="#93a0c4" font-family="Inter" font-weight="700" text-anchor="middle" transform="rotate(90 63 62)">LEG</text>
+      <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs></svg>`;
+  };
+  $("ballgrid").innerHTML = balls.map((b,i) => `<div class="bcard" data-id="${b.id}">
+      ${pitchMap(b)}
+      <div class="info"><span class="kind ${b.kind==='Spin'?'spin':''}">Ball ${i+1} · ${b.kind}</span><span class="speed">${b.kmh}<small>km/h</small></span>
+        <span class="t"><span style="color:var(--muted)">Length</span> ${esc(b.length)}</span><span class="t"><span style="color:var(--muted)">Line</span> ${esc(b.line)}</span></div>
+      <div class="shotbtns">${META.shots.map(s=>`<button type="button" data-s="${s.id}" style="--c:${s.color}">${s.label}</button>`).join("")}</div></div>`).join("");
+  $("coachList").innerHTML = META.shots.map(s => `<div class="coachrow" style="--c:${s.color}"><span class="sw"></span><div><b>${s.label}</b><small>${esc(s.tip)}</small></div><span class="n" id="cn-${s.id}">0</span></div>`).join("");
+  const earlier = memoryUpTo(n-1);
+  $("nMem").textContent = earlier ? `Robo also remembers ${earlier} balls you taught in earlier levels.` : "Tip: you don't have to teach every ball, but more correct examples = a smarter robot.";
+  const say = t => $("nSay").textContent = t;
+  say(n===1 ? "Look at the speed, length and line of each ball, then pick my shot." : "New level, new bowlers. Teach me these balls.");
+  const paint = () => {
+    let count = 0;
+    document.querySelectorAll(".bcard").forEach(card => {
+      const s = P.labels[card.dataset.id], sh = s && shotOf(s);
+      card.classList.toggle("set", !!s); card.style.setProperty("--c", sh ? sh.color : "transparent");
+      card.querySelectorAll(".shotbtns button").forEach(x => x.classList.toggle("on", x.dataset.s === s));
+      if (s) count++;
+    });
+    META.shots.forEach(s => $("cn-"+s.id).textContent = balls.filter(b => P.labels[b.id] === s.id).length);
+    $("nCount").textContent = count;
+    $("playBtn").disabled = count < 3;
+    $("playBtn").textContent = count < 3 ? `Teach at least 3 balls (${count}/3)` : "Train robot & play match";
+    saveP();
+  };
+  $("ballgrid").onclick = e => {
+    const b = e.target.closest(".shotbtns button"); if (!b) return;
+    const id = b.closest(".bcard").dataset.id;
+    if (P.labels[id] === b.dataset.s) delete P.labels[id]; else P.labels[id] = b.dataset.s;
+    SFX.pop(); paint();
+    const taught = balls.filter(x => P.labels[x.id]).length;
+    if (taught === balls.length) say("All balls taught. I'm ready to bat.");
+    else if (taught % 4 === 0) say(pick(["Got it.","Learning fast.","Good shot choice."]));
+  };
+  $("playBtn").onclick = () => learnAndPlay(n);
+  paint();
+}
+
+/* ======================= LEARNING ======================= */
+async function learnAndPlay(n){
+  const mine = Object.fromEntries(Object.entries(P.labels).filter(([id]) => id.startsWith(`L${n}n`)));
+  const ov = document.createElement("div"); ov.className = "overlay";
+  ov.innerHTML = `<div class="panel box"><span class="tag">Robot is learning</span><h2 style="font-size:34px">Studying ${memoryUpTo(n)} balls</h2><canvas id="net"></canvas><div class="bar"><i id="lp"></i></div><p class="num" style="color:var(--green)" id="ll">Reading ball speeds…</p></div>`;
+  document.body.appendChild(ov);
+  const stop = drawNet(ov.querySelector("#net"));
+  const req = api("play", { id:P.id, level:n, labels:mine });
+  for (const [t,p] of [["Reading ball speeds…",20],["Learning line and length…",45],["Matching balls to shots…",70],["Walking out to bat…",100]]){ ov.querySelector("#ll").textContent=t; ov.querySelector("#lp").style.width=p+"%"; SFX.pop(); await sleep(750); }
+  try{ const j = await req; stop(); ov.remove(); PROG = j.progress; playMatch(j); }
+  catch(e){ stop(); ov.querySelector("#ll").textContent = e.message; ov.querySelector("#ll").style.color = "var(--red)"; await sleep(2200); ov.remove(); }
+}
+function drawNet(c){
+  const x = c.getContext("2d"), d = devicePixelRatio||1; c.width = c.clientWidth*d; c.height = c.clientHeight*d;
+  const W=c.width, H=c.height, layers=[4,7,7,6], cols=["#22c55e","#f59e0b","#38bdf8","#a78bfa","#94a3b8","#f472b6"], pts=[];
+  layers.forEach((n,li)=>{ pts[li]=[]; for(let i=0;i<n;i++) pts[li].push({x:W*(.08+.84*li/3), y:H*((i+1)/(n+1))}); });
+  let run=true, t=0, pulses=[];
+  (function f(){ if(!run) return; t++; x.clearRect(0,0,W,H);
+    for(let li=0;li<3;li++) for(const a of pts[li]) for(const b of pts[li+1]){ x.strokeStyle="rgba(148,163,209,.15)"; x.lineWidth=d; x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(b.x,b.y); x.stroke(); }
+    if(t%2===0){ const li=Math.floor(Math.random()*3); pulses.push({a:pick(pts[li]), b:pick(pts[li+1]), p:0}); }
+    pulses = pulses.filter(p=>{ p.p+=.06; x.fillStyle="#4ade80"; x.beginPath(); x.arc(p.a.x+(p.b.x-p.a.x)*p.p, p.a.y+(p.b.y-p.a.y)*p.p, 3*d, 0, 7); x.fill(); return p.p<1; });
+    pts.forEach((l,li)=>l.forEach((p,i)=>{ x.fillStyle = li===3 ? cols[i] : li===0 ? "#fbbf24" : "#64748b"; x.beginPath(); x.arc(p.x,p.y,6*d,0,7); x.fill(); }));
+    requestAnimationFrame(f); })();
+  return () => run = false;
+}
+
+/* ======================= MATCH ======================= */
+let speed = 1, skip = false;
+async function playMatch(j){
+  const m = j.match, L = META.levels[m.level-1];
+  mount("tMatch"); const bot = putBot("mBot");
+  skip = false;
+  $("mLevel").textContent = L.name; $("mPlace").textContent = L.place; $("mTeam").textContent = `vs ${L.bowler}`;
+  $("mTarget").textContent = m.target;
+  $("fastBtn").textContent = `Speed ×${speed}`;
+  $("fastBtn").onclick = () => { speed = speed===1?2:speed===2?3:1; $("fastBtn").textContent = `Speed ×${speed}`; };
+  $("skipBtn").onclick = () => { skip = true; };
+  const hawk = makeHawk($("hawk")), wagon = makeWagon($("wagon"));
+  let runs = 0, wk = 0;
+  const upd = (b) => {
+    $("mScore").textContent = `${runs}/${wk}`;
+    $("mOvers").textContent = `${Math.floor(b/6)}.${b%6}`;
+    const need = m.target - runs, left = m.maxBalls - b;
+    $("mNeed").textContent = need > 0 ? `${need} off ${left}` : "Won!";
+  };
+  upd(0); hawk.idle();
+  await sleep(700/speed);
+  for (const ball of m.balls){
+    if (skip) break;
+    const sh = shotOf(ball.shot);
+    $("mShot").textContent = "Watching…"; $("mShot").style.setProperty("--c","var(--fg)"); $("mConf").style.width = "0";
+    $("mWhy").textContent = `${L.bowler} runs in…`;
+    $("mBall").innerHTML = `<span>${ball.kind}</span><span class="num">${ball.kmh} km/h</span><span>${esc(ball.length)}</span><span>${esc(ball.line)}</span>`;
+    $("mComm").textContent = "";
+    await hawk.deliver(ball, 1100/speed);
+    if (skip) break;
+    // the robot decides
+    $("mShot").textContent = sh.label; $("mShot").style.setProperty("--c", sh.color);
+    $("mConf").style.width = ball.conf + "%";
+    const near = ball.nearest ? ` It looks like a ball you taught it in the nets.` : " Nobody taught it a ball like this!";
+    $("mWhy").textContent = `${ball.conf}% sure.${near}`;
+    pose(bot, ball.shot==="leave" ? "lift" : ball.shot==="defend" ? "block" : "swing", 650/speed + 300);
+    if (ball.shot!=="leave") SFX.bat();
+    runs = ball.total; wk = ball.wkts; upd(ball.i);
+    // result
+    const fl = $("flash");
+    if (ball.out){ hawk.wicket(); SFX.wicket(); fl.innerHTML = `<b class="out">Out!</b>`; bot.classList.add("sad"); }
+    else if (ball.runs >= 4){ wagon.add(ball.shot, ball.runs); hawk.hit(ball.shot, ball.runs); SFX.crowd(); fl.innerHTML = `<b class="${ball.runs===6?'six':'four'}">${ball.runs===6?'Six!':'Four!'}</b>`; confetti(ball.runs===6?40:0); bot.classList.add("happy"); }
+    else if (ball.runs > 0){ wagon.add(ball.shot, ball.runs); hawk.hit(ball.shot, ball.runs); fl.innerHTML = `<b class="dot">${ball.runs} run${ball.runs>1?'s':''}</b>`; }
+    else fl.innerHTML = `<b class="dot">Dot ball</b>`;
+    $("mComm").innerHTML = `<b>${ball.kmh} km/h, ${esc(ball.length.toLowerCase())}.</b> Robo plays a <b style="color:${sh.color}">${sh.label.toLowerCase()}</b>… ${esc(ball.note)}`;
+    const ov = $("mOver"); if (ball.i>1 && (ball.i-1)%6===0) ov.insertAdjacentHTML("beforeend", `<span class="sep"></span>`);
+    ov.insertAdjacentHTML("beforeend", `<i class="${ball.out?'w':ball.runs===6?'r6':ball.runs===4?'r4':''}">${ball.out?'W':ball.runs}</i>`);
+    await sleep(1500/speed);
+    fl.innerHTML = ""; bot.classList.remove("happy","sad");
+  }
+  hawk.stop();
+  showResult(j);
+}
+
+/* Hawk-Eye view: the pitch seen from behind the bowler, with the ball's path drawn on it. */
+function makeHawk(c){
+  const x = c.getContext("2d"); let W, H, d, raf = null;
+  function size(){ d = devicePixelRatio||1; W = c.width = c.clientWidth*d; H = c.height = c.clientHeight*d; }
+  size();
+  const P0 = () => ({ farY:H*.2, nearY:H*.95, farW:W*.13, nearW:W*.5, cx:W*.5 });
+  // u: -1 (off side, left) .. 1 (leg side, right). v: 0 = batsman end (far), 1 = bowler end (near). h: height
+  function pt(u, v, h){ const g=P0(); const y=g.farY+(g.nearY-g.farY)*v; const w=(g.farW+(g.nearW-g.farW)*v)/2; return { x:g.cx+u*w, y:y-h*(H*.12)*(0.4+v) }; }
+  function scene(){
+    x.clearRect(0,0,W,H);
+    const sky = x.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#0b1a33"); sky.addColorStop(.25,"#0f2f22"); sky.addColorStop(1,"#14532d"); x.fillStyle=sky; x.fillRect(0,0,W,H);
+    for(let i=0;i<12;i++){ x.fillStyle = i%2 ? "rgba(255,255,255,.025)" : "rgba(0,0,0,.04)"; const y0=H*.2+i*(H*.8/12); x.fillRect(0,y0,W,H*.8/12); }
+    const g = P0();
+    x.beginPath(); const a=pt(-1,0,0), b=pt(1,0,0), cc=pt(1,1,0), dd=pt(-1,1,0); x.moveTo(a.x,a.y); x.lineTo(b.x,b.y); x.lineTo(cc.x,cc.y); x.lineTo(dd.x,dd.y); x.closePath();
+    const pg = x.createLinearGradient(0,g.farY,0,g.nearY); pg.addColorStop(0,"#a88b55"); pg.addColorStop(1,"#d6b879"); x.fillStyle = pg; x.fill();
+    // length zones (Hawk-Eye style)
+    const zone = (v1, v2, col) => { const p1=pt(-1,v1,0), p2=pt(1,v1,0), p3=pt(1,v2,0), p4=pt(-1,v2,0); x.beginPath(); x.moveTo(p1.x,p1.y); x.lineTo(p2.x,p2.y); x.lineTo(p3.x,p3.y); x.lineTo(p4.x,p4.y); x.closePath(); x.fillStyle=col; x.fill(); };
+    zone(.0,.08,"rgba(244,63,94,.18)"); zone(.08,.24,"rgba(74,222,128,.16)"); zone(.24,.36,"rgba(56,189,248,.14)"); zone(.36,.6,"rgba(251,191,36,.12)");
+    // creases
+    x.strokeStyle="rgba(255,255,255,.85)"; x.lineWidth=2*d;
+    [[.05],[.95]].forEach(([v])=>{ const l=pt(-1.15,v,0), r=pt(1.15,v,0); x.beginPath(); x.moveTo(l.x,l.y); x.lineTo(r.x,r.y); x.stroke(); });
+    stumps(pt(0,0.03,0), .55, false);
+    stumps(pt(0,0.98,0), 1.4, false);
+    x.font = `700 ${11*d}px Inter`; x.fillStyle="rgba(255,255,255,.55)"; x.textAlign="center";
+    const lo = pt(-1.05, .45, 0), le = pt(1.05, .45, 0); x.fillText("OFF", lo.x - 18*d, lo.y); x.fillText("LEG", le.x + 18*d, le.y);
+  }
+  let broken = false;
+  function stumps(p, s, down){
+    x.save(); x.translate(p.x, p.y); x.fillStyle="#f8fafc";
+    for (let i=-1;i<=1;i++){ x.save(); x.translate(i*5*d*s, 0); if (down) x.rotate(i*0.5 + 0.2); x.fillRect(-1.6*d*s, -34*d*s, 3.2*d*s, 34*d*s); x.restore(); }
+    x.fillStyle="#fbbf24"; if (!down) x.fillRect(-8*d*s, -36*d*s, 16*d*s, 3*d*s);
+    x.restore();
+  }
+  let trail = [];
+  function drawTrail(col){ if (trail.length<2) return; x.lineCap="round"; for (let i=1;i<trail.length;i++){ x.strokeStyle=col; x.globalAlpha=.25+.75*i/trail.length; x.lineWidth=(4+5*trail[i].v)*d; x.beginPath(); x.moveTo(trail[i-1].x,trail[i-1].y); x.lineTo(trail[i].x,trail[i].y); x.stroke(); } x.globalAlpha=1; }
+  function ballAt(p, v){ x.fillStyle="#e11d48"; x.beginPath(); x.arc(p.x,p.y,(4+6*v)*d,0,7); x.fill(); x.strokeStyle="rgba(255,255,255,.7)"; x.lineWidth=1*d; x.stroke(); }
+  let lastBall = null;
+  return {
+    idle(){ scene(); },
+    stop(){ cancelAnimationFrame(raf); },
+    deliver(ball, ms){
+      return new Promise(res => {
+        size(); broken = false; trail = []; lastBall = ball;
+        const [pace, length, line, spin] = ball.f;
+        const uEnd = (0.5 - line) * 1.7 + (line<0.5? 0.15:0) ;   // off = left
+        const vBounce = 0.04 + length * 0.55;
+        const hTop = length > 0.65 ? 0.9 + (length-0.65)*1.4 : 0.35 + length*0.4;
+        const turn = spin > 0.3 ? (line < 0.5 ? -0.35 : 0.3) * spin : 0;
+        const col = spin > 0.3 ? "#a78bfa" : "#fbbf24";
+        const t0 = performance.now();
+        const step = now => {
+          const t = Math.min(1, (now - t0) / ms);
+          const v = 1 - t;                                         // from bowler (1) to batsman (0)
+          const uBounce = uEnd * ((1 - vBounce) / 1) * 0.85;
+          let u, h;
+          if (v >= vBounce){ const k = (1 - v) / (1 - vBounce); u = uBounce * k; h = 1.1 * (1 - k) + 0.02 * k; h = Math.max(0, h * (1 - k * 0.2)); }
+          else { const k = (vBounce - v) / vBounce; u = uBounce + (uEnd + turn - uBounce) * k; h = hTop * Math.sin(Math.min(1,k) * Math.PI / 2); }
+          const p = pt(u, v, h); trail.push({x:p.x, y:p.y, v});
+          scene();
+          const bp = pt(uBounce, vBounce, 0); if (v < vBounce){ x.fillStyle="rgba(255,255,255,.85)"; x.beginPath(); x.ellipse(bp.x,bp.y,9*d,4*d,0,0,7); x.fill(); }
+          drawTrail(col); ballAt(p, v);
+          if (t < 1) raf = requestAnimationFrame(step); else res();
+        };
+        raf = requestAnimationFrame(step);
+      });
+    },
+    wicket(){ scene(); drawTrail("#f43f5e"); stumps(pt(0,0.03,0), .55, true); },
+    hit(shot, runs){
+      const ang = { drive:-Math.PI/2 - .35, cut:Math.PI, pull:-.25, sweep:.35, defend:-Math.PI/2, leave:-Math.PI/2 }[shot] ?? -Math.PI/2;
+      const start = pt(0, .03, .3), len = (runs>=4 ? 1 : .45) * Math.min(W,H) * .5;
+      const t0 = performance.now();
+      const step = now => {
+        const t = Math.min(1, (now - t0) / 600);
+        scene(); drawTrail(lastBall && lastBall.f[3] > .3 ? "#a78bfa" : "#fbbf24");
+        const ex = start.x + Math.cos(ang) * len * t, ey = start.y + Math.sin(ang) * len * t * .6 - (runs===6 ? Math.sin(t*Math.PI) * H*.25 : 0);
+        x.strokeStyle = runs===6 ? "#fbbf24" : runs===4 ? "#4ade80" : "#e2e8f0"; x.lineWidth = 3*d; x.setLineDash([6*d,6*d]); x.beginPath(); x.moveTo(start.x,start.y); x.lineTo(ex,ey); x.stroke(); x.setLineDash([]);
+        x.fillStyle="#e11d48"; x.beginPath(); x.arc(ex,ey,6*d,0,7); x.fill();
+        if (t < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }
+  };
+}
+/* Wagon wheel: a small top-down field with one line per scoring shot. */
+function makeWagon(c){
+  const x = c.getContext("2d"), W = c.width, H = c.height, cx = W/2, cy = H/2, R = W/2 - 8;
+  const shots = [];
+  function draw(){
+    x.clearRect(0,0,W,H);
+    x.fillStyle="#14532d"; x.beginPath(); x.arc(cx,cy,R,0,7); x.fill();
+    x.strokeStyle="rgba(255,255,255,.7)"; x.lineWidth=2; x.stroke();
+    x.strokeStyle="rgba(255,255,255,.18)"; x.lineWidth=1; x.beginPath(); x.arc(cx,cy,R*.55,0,7); x.stroke();
+    x.fillStyle="#c8a96b"; x.fillRect(cx-6,cy-22,12,44);
+    x.font="700 16px Inter"; x.fillStyle="rgba(255,255,255,.5)"; x.textAlign="center"; x.fillText("OFF",cx-R*.6,cy+5); x.fillText("LEG",cx+R*.6,cy+5);
+    for (const s of shots){ x.strokeStyle = s.runs===6?"#fbbf24":s.runs===4?"#4ade80":"#e2e8f0"; x.lineWidth = s.runs>=4?3:2; x.beginPath(); x.moveTo(cx,cy+12); x.lineTo(cx+Math.cos(s.a)*R*s.len, cy+12+Math.sin(s.a)*R*s.len); x.stroke(); }
+  }
+  draw();
+  return { add(shot, runs){ const base = { drive:-Math.PI/2-.25, cut:Math.PI+.15, pull:-.2, sweep:.55, defend:-Math.PI/2, leave:-Math.PI/2 }[shot] ?? -1.5; shots.push({ a: base + (Math.random()-.5)*.5, runs, len: runs>=4 ? .98 : .45 }); draw(); } };
+}
+
+/* ======================= RESULT ======================= */
+async function showResult(j){
+  const m = j.match, L = META.levels[m.level-1];
+  mount("tResult"); const bot = putBot("rBot");
+  $("rWho").innerHTML = `<span class="dot"></span>${esc(P.name)} · ${esc(P.cls)}${P.school?" · "+esc(P.school):""}`;
+  $("rLevel").textContent = `Level ${m.level} · ${L.name} · ${L.place}`;
+  $("rVerdict").textContent = m.won ? "Target chased!" : "Fell short!";
+  $("rVerdict").className = "verdict " + (m.won ? "win" : "lose");
+  $("rStars").innerHTML = [1,2,3].map(k=>`<i class="${m.stars>=k?'on':''}">★</i>`).join("");
+  $("rLine").innerHTML = `Robo XI scored <b class="num">${m.runs}/${m.wkts}</b> in ${m.balls.length} balls · Target ${m.target} · <b style="color:var(--gold)">+${j.points} points</b>`;
+  const right = m.balls.filter(b => b.shot === b.ideal).length;
+  $("rSay").textContent = m.won ? (m.stars===3 ? "Not out! You trained me perfectly." : "We won the match!") : `I chose the right shot ${right} of ${m.balls.length} times. Teach me more.`;
+  if (m.won){ bot.classList.add("happy"); confetti(100); SFX.crowd(); } else bot.classList.add("sad");
+  $("rList").innerHTML = m.balls.map(b => { const s=shotOf(b.shot), r=shotOf(b.ideal), ok=b.shot===b.ideal;
+    return `<div class="sl ${ok?'ok':'bad'}"><span class="num" style="color:var(--muted)">${b.i}</span><div>${b.kmh} km/h · ${esc(b.length)}<br><small>Robot: <b style="color:${s.color}">${s.label}</b>${ok?' ✓':` · Right shot: <b style="color:${r.color}">${r.label}</b>`}</small></div><span class="res" style="color:${b.out?'var(--red)':b.runs>=4?'var(--gold)':'var(--fg)'}">${b.out?'OUT':b.runs}</span></div>`; }).join("");
+  const p = PROG, nextOpen = m.level < META.levels.length && p.unlocked > m.level;
+  const btns = [];
+  btns.push(`<button class="ghost" id="bRetry" type="button">Teach more &amp; replay</button>`);
+  if (m.level === META.levels.length && (m.won || p.finished)) btns.push(`<button class="big gold" id="bFinal" type="button">See my career result</button>`);
+  else if (nextOpen) btns.push(`<button class="big" id="bNext" type="button">Next level: ${esc(META.levels[m.level].name)}</button>`);
+  else btns.push(`<button class="ghost" id="bCareer" type="button">Career</button>`);
+  $("rBtns").innerHTML = btns.join("") + (!m.won && !nextOpen ? `<p style="width:100%;color:var(--muted);font-size:13px">Win this match to open the next level. After ${2} tries the next level opens anyway.</p>` : "");
+  $("bRetry").onclick = () => showNets(m.level);
+  if ($("bNext")) $("bNext").onclick = () => showNets(m.level + 1);
+  if ($("bCareer")) $("bCareer").onclick = () => showCareer();
+  if ($("bFinal")) $("bFinal").onclick = () => showFinal();
+  try{ const r = await api("me", null, `&id=${encodeURIComponent(P.id)}`); if (r.rank && view==="tResult") $("rRank").textContent = `You are #${r.rank} of ${r.players} players right now`; }catch(e){}
+}
+
+/* ======================= FINAL ======================= */
+async function showFinal(){
+  mount("tFinal"); const bot = putBot("fBot"); bot.classList.add("happy");
+  $("fWho").innerHTML = `<span class="dot"></span>${esc(P.name)} · ${esc(P.cls)}${P.school?" · "+esc(P.school):""}`;
+  confetti(120); SFX.crowd();
+  $("fCareer").onclick = () => { showCareer.force = true; showCareer(); };
+  $("fNext").onclick = newPlayer;
+  try{
+    const r = await api("me", null, `&id=${encodeURIComponent(P.id)}`);
+    $("fPts").textContent = r.me ? r.me.total : 0; $("fStars").textContent = r.me ? r.me.stars : 0;
+    $("fRank").textContent = r.rank ? `Rank #${r.rank} of ${r.players} players` : "";
+    $("fTop").innerHTML = (r.top||[]).map((t,i)=>`<div><span><b class="num" style="color:var(--gold);margin-right:8px">${i+1}</b>${esc(t.name)} <span style="color:var(--muted)">${esc(t.cls)}${t.school?" · "+esc(t.school):""}</span></span><span class="num" style="color:var(--gold)">${t.total}</span></div>`).join("");
+  }catch(e){}
+}
+function newPlayer(){ for (const k of Object.keys(P)) delete P[k]; P.labels = {}; saveP(); PROG = null; showHome(); }
+
+/* ======================= EFFECTS ======================= */
+(function(){ // floodlight sparkle in the sky
+  const c = $("lights"), x = c.getContext("2d"); let W,H,dots=[];
+  function size(){ W=c.width=innerWidth; H=c.height=innerHeight; dots = Array.from({length:60},()=>({x:Math.random()*W,y:Math.random()*H*.6,r:Math.random()*1.4+.3,t:Math.random()*6})); }
+  addEventListener("resize", size); size();
+  (function f(){ x.clearRect(0,0,W,H); for(const d of dots){ d.t+=.02; x.fillStyle=`rgba(255,255,240,${.15+.25*Math.abs(Math.sin(d.t))})`; x.beginPath(); x.arc(d.x,d.y,d.r,0,7); x.fill(); } requestAnimationFrame(f); })();
+})();
+const confetti = (function(){
+  const c = $("fx"), x = c.getContext("2d"); let parts = [], on = false;
+  function loop(){ c.width=innerWidth; c.height=innerHeight; x.clearRect(0,0,c.width,c.height);
+    parts = parts.filter(p=>{ p.vy+=.16; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.fillStyle=p.c; x.fillRect(-4,-2,8,5); x.restore(); return p.y < c.height+20; });
+    if (parts.length) requestAnimationFrame(loop); else { on=false; x.clearRect(0,0,c.width,c.height); } }
+  return n => { const cols=["#4ade80","#fbbf24","#38bdf8","#f43f5e","#ffffff"]; for(let i=0;i<n;i++) parts.push({x:innerWidth/2+(Math.random()-.5)*innerWidth*.6, y:innerHeight*.3, vx:(Math.random()-.5)*12, vy:-Math.random()*10-3, r:0, vr:(Math.random()-.5)*.4, c:pick(cols)}); if(!on){ on=true; loop(); } };
+})();
+
+/* ======================= START ======================= */
+if (P.id && P.name) showCareer(); else showHome();
+</script>
+</body>
+</html>
